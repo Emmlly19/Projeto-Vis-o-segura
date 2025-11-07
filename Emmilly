@@ -1,0 +1,114 @@
+
+import cv2
+import time
+import numpy as np
+
+CAMERA_FEED = 0 
+THRESHOLD_CELULAR = 0.85 
+TEMPO_LIMITE_ALERTA = 5 
+
+CLASSES_IA = {
+    0: 'pessoa',
+    1: 'carro',
+    2: 'celular',
+    3: 'mao_no_rosto',
+    4: 'olhos_fechados' 
+}
+
+
+def carregar_modelo_ia():
+    """ Simula o carregamento do modelo de Deep Learning (Ex: YOLOv8) """
+    print(" [IA] Carregando modelo YOLOv8 otimizado para Edge Computing...")
+    time.sleep(1)
+    print(" [IA] Modelo carregado com sucesso. Pronto para detecção.")
+
+def simular_deteccao_ia(frame):
+    """
+    Simula a análise do frame de vídeo pelo algoritmo de IA (Visão Computacional).
+    Retorna uma lista de detecções simuladas (Bounding Boxes e Classes).
+    """
+    altura, largura, _ = frame.shape
+    deteccoes = []
+    
+    if int(time.time()) % 6 < 2:
+        deteccoes.append([200, 400, 100, 150, 0.92, CLASSES_IA[2]]) 
+        
+    if int(time.time()) % 15 == 0:
+         deteccoes.append([50, 50, 50, 30, 0.88, CLASSES_IA[4]]) # Classe: 
+
+    return deteccoes
+
+def rodar_monitoramento():
+    """ Inicia o feed de vídeo e o loop de análise. """
+    carregar_modelo_ia()
+    
+    cap = cv2.VideoCapture(CAMERA_FEED)
+    
+    if not cap.isOpened():
+        print(" [ERRO] Não foi possível abrir o feed de vídeo.")
+        return
+
+    ultima_deteccao_celular = None
+    alerta_emitido = False
+
+    while True:
+        ret, frame = cap.read()
+        if not ret:
+            print(" [INFO] Fim do vídeo ou falha no frame.")
+            break
+            
+        frame = cv2.resize(frame, (640, 480))
+        
+        deteccoes = simular_deteccao_ia(frame)
+        risco_atual = False
+
+        for (x, y, w, h, conf, classe) in deteccoes:
+            if classe == 'celular' and conf >= THRESHOLD_CELULAR:
+                risco_atual = True
+                cv2.rectangle(frame, (x, y), (x + w, y + h), (0, 0, 255), 2) 
+                cv2.putText(frame, f"Celular: {conf:.2f}", (x, y - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 255), 2)
+            
+            elif classe == 'olhos_fechados' and conf >= 0.80:
+                cv2.rectangle(frame, (x, y), (x + w, y + h), (255, 0, 0), 2) 
+                cv2.putText(frame, "FADIGA DETECTADA", (x, y - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 0, 0), 2)
+      
+        
+        tempo_agora = time.time()
+        
+        if risco_atual:
+            if ultima_deteccao_celular is None:
+                ultima_deteccao_celular = tempo_agora
+            
+            tempo_risco = tempo_agora - ultima_deteccao_celular
+            
+            if tempo_risco >= TEMPO_LIMITE_ALERTA and not alerta_emitido:
+                
+                alerta_data = f"RISCO CRÍTICO: Celular no volante por {tempo_risco:.1f}s. Enviando FEED para Agente de Trânsito."
+                print("\n" + "="*50)
+                print(f" 🚨🚨 {alerta_data} 🚨🚨")
+                print(" [AÇÃO AGENTE] O Agente de Trânsito deve realizar o flagrante em tempo real (Res. CONTRAN).")
+                print("="*50 + "\n")
+                
+                alerta_emitido = True
+                
+            elif not alerta_emitido:
+                cv2.putText(frame, f"RISCO DETECTADO! Tempo: {tempo_risco:.1f}s", (10, 40), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 165, 255), 2)
+            
+        else:
+            ultima_deteccao_celular = None
+            alerta_emitido = False
+            cv2.putText(frame, "CONDUÇÃO SEGURA", (10, 40), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
+            
+        
+        cv2.imshow('VISAO SEGURA - MONITORAMENTO ATIVO', frame)
+
+        if cv2.waitKey(1) & 0xFF == ord('q'):
+            break
+
+
+    cap.release()
+    cv2.destroyAllWindows()
+
+
+if __name__ == "__main__":
+    rodar_monitoramento()
